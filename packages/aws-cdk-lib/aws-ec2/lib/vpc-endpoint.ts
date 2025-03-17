@@ -77,6 +77,37 @@ export enum VpcEndpointType {
   GATEWAY = 'Gateway',
 }
 
+export enum InterfaceVpcEndpointIpAddressType {
+
+  /**
+   * Enum of IPv4
+   */
+  IPv4 = 'ipv4',
+  /**
+   * Enum for IPv6
+   */
+  IPv6 = 'ipv6',
+  /**
+   * Enum for Dualstack
+   */
+  DUALSTACK = 'dualstack'
+}
+
+export enum InterFaceVpcEndpointPrivateDnsOnlyForInboundResolverEndpoint {
+  /**
+   * Private DNS only for inbound resolver endpoints only inbound resolver.
+   */
+  OnlyInboundResolver = "OnlyInboundResolver",
+  /**
+   * Private Dns only for inbound resolver endpoints all resolvers
+   */
+  AllResolvers = "AllResolvers",
+  /**
+   * Private Dns only for inbound resolver endpoints not specified
+   */
+  NotSpecified = "NotSpecified"
+}
+
 /**
  * A service for a gateway VPC endpoint.
  */
@@ -788,6 +819,25 @@ export interface InterfaceVpcEndpointOptions {
    * @default false
    */
   readonly lookupSupportedAzs?: boolean;
+
+  /**
+   * The interface VPC endpoint associated with the private hosted zone
+   *
+   * @default IPv4
+   */
+  readonly ipAddressType?: InterfaceVpcEndpointIpAddressType,
+
+  /**
+   * The private DNS enabled option for the interface endpoint
+   *
+   * @default IPv4 and NotSpecified
+   */
+  readonly dnsOptions?: DnsOptionsProps
+}
+
+export interface DnsOptionsProps {
+  readonly dnsRecordIpType?: InterfaceVpcEndpointIpAddressType;
+  readonly privateDnsOnlyForInboundResolverEndpoint?: InterFaceVpcEndpointPrivateDnsOnlyForInboundResolverEndpoint;
 }
 
 /**
@@ -882,6 +932,16 @@ export class InterfaceVpcEndpoint extends VpcEndpoint implements IInterfaceVpcEn
     super(scope, id);
     // Enhanced CDK Analytics Telemetry
     addConstructMetadata(this, props);
+    // Check
+    const ipAddressType = props.ipAddressType ?? InterfaceVpcEndpointIpAddressType.IPv4
+    const dnsOptions =  {
+      dnsRecordIpType: props.dnsOptions?.dnsRecordIpType ?? InterfaceVpcEndpointIpAddressType.IPv4,
+      privateDnsOnlyForInboundResolverEndpoint: props.dnsOptions?.privateDnsOnlyForInboundResolverEndpoint
+    }
+
+    if (ipAddressType !== dnsOptions.dnsRecordIpType) {
+      throw new Error("Ip address types must be the same")
+    }
 
     const securityGroups = props.securityGroups || [new SecurityGroup(this, 'SecurityGroup', {
       vpc: props.vpc,
@@ -908,6 +968,8 @@ export class InterfaceVpcEndpoint extends VpcEndpoint implements IInterfaceVpcEn
       vpcEndpointType: VpcEndpointType.INTERFACE,
       subnetIds,
       vpcId: props.vpc.vpcId,
+      ipAddressType,
+      dnsOptions
     });
 
     this.vpcEndpointId = endpoint.ref;

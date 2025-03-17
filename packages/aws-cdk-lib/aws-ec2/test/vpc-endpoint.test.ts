@@ -1,9 +1,19 @@
-import { Match, Template } from '../../assertions';
-import { AnyPrincipal, PolicyStatement } from '../../aws-iam';
+import {Match, Template} from '../../assertions';
+import {AnyPrincipal, PolicyStatement} from '../../aws-iam';
 import * as cxschema from '../../cloud-assembly-schema';
-import { ContextProvider, Fn, Stack } from '../../core';
+import {ContextProvider, Fn, Stack} from '../../core';
 // eslint-disable-next-line max-len
-import { GatewayVpcEndpoint, GatewayVpcEndpointAwsService, InterfaceVpcEndpoint, InterfaceVpcEndpointAwsService, InterfaceVpcEndpointService, SecurityGroup, SubnetFilter, SubnetType, Vpc } from '../lib';
+import {
+  GatewayVpcEndpoint,
+  GatewayVpcEndpointAwsService,
+  InterfaceVpcEndpoint,
+  InterfaceVpcEndpointAwsService,
+  InterfaceVpcEndpointIpAddressType,
+  InterfaceVpcEndpointService,
+  SecurityGroup, SubnetFilter,
+  SubnetType,
+  Vpc
+} from '../lib';
 
 describe('vpc endpoint', () => {
   describe('gateway endpoint', () => {
@@ -252,7 +262,6 @@ describe('vpc endpoint', () => {
         },
       });
     });
-
     describe('interface endpoint retains service name in shortName property', () => {
       test('shortName property', () => {
         expect(InterfaceVpcEndpointAwsService.ECS.shortName).toBe('ecs');
@@ -275,6 +284,224 @@ describe('vpc endpoint', () => {
             subnetFilters: [SubnetFilter.byIds(['1234'])],
           },
         });
+      });
+    });
+
+    test('add an endpoint to a vpc with IP address type as IPv4', () => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // WHEN
+      vpc.addInterfaceEndpoint('EcrDocker', {
+        service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+        ipAddressType: InterfaceVpcEndpointIpAddressType.IPv4,
+        dnsOptions: {
+          dnsRecordIpType: InterfaceVpcEndpointIpAddressType.IPv4
+        }
+      });
+
+      // THEN
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+        ServiceName: {
+          'Fn::Join': [
+            '',
+            [
+              'com.amazonaws.',
+              {
+                Ref: 'AWS::Region',
+              },
+              '.ecr.dkr',
+            ],
+          ],
+        },
+        VpcId: {
+          Ref: 'VpcNetworkB258E83A',
+        },
+        PrivateDnsEnabled: true,
+        SecurityGroupIds: [
+          {
+            'Fn::GetAtt': [
+              'VpcNetworkEcrDockerSecurityGroup7C91D347',
+              'GroupId',
+            ],
+          },
+        ],
+        SubnetIds: [
+          {
+            Ref: 'VpcNetworkPrivateSubnet1Subnet07BA143B',
+          },
+          {
+            Ref: 'VpcNetworkPrivateSubnet2Subnet5E4189D6',
+          },
+        ],
+        VpcEndpointType: 'Interface',
+        IpAddressType: 'ipv4',
+        DnsOptions: { DnsRecordIpType: 'ipv4' }
+      });
+
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::SecurityGroup', {
+        GroupDescription: 'Default/VpcNetwork/EcrDocker/SecurityGroup',
+        VpcId: {
+          Ref: 'VpcNetworkB258E83A',
+        },
+      });
+    });
+
+    test('add an endpoint to a vpc with IP address type as IPv6', () => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // WHEN
+      vpc.addInterfaceEndpoint('EcrDocker', {
+        service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+        ipAddressType: InterfaceVpcEndpointIpAddressType.IPv6,
+        dnsOptions: {
+          dnsRecordIpType: InterfaceVpcEndpointIpAddressType.IPv6
+        }
+      });
+
+      // THEN
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+        ServiceName: {
+          'Fn::Join': [
+            '',
+            [
+              'com.amazonaws.',
+              {
+                Ref: 'AWS::Region',
+              },
+              '.ecr.dkr',
+            ],
+          ],
+        },
+        VpcId: {
+          Ref: 'VpcNetworkB258E83A',
+        },
+        PrivateDnsEnabled: true,
+        SecurityGroupIds: [
+          {
+            'Fn::GetAtt': [
+              'VpcNetworkEcrDockerSecurityGroup7C91D347',
+              'GroupId',
+            ],
+          },
+        ],
+        SubnetIds: [
+          {
+            Ref: 'VpcNetworkPrivateSubnet1Subnet07BA143B',
+          },
+          {
+            Ref: 'VpcNetworkPrivateSubnet2Subnet5E4189D6',
+          },
+        ],
+        VpcEndpointType: 'Interface',
+        IpAddressType: 'ipv6',
+        DnsOptions: { DnsRecordIpType: 'ipv6' }
+      });
+
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::SecurityGroup', {
+        GroupDescription: 'Default/VpcNetwork/EcrDocker/SecurityGroup',
+        VpcId: {
+          Ref: 'VpcNetworkB258E83A',
+        },
+      });
+    });
+
+    test('add an endpoint to a vpc with IP address type as dualstack', () => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // WHEN
+      vpc.addInterfaceEndpoint('EcrDocker', {
+        service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+        ipAddressType: InterfaceVpcEndpointIpAddressType.DUALSTACK,
+        dnsOptions: {
+          dnsRecordIpType: InterfaceVpcEndpointIpAddressType.DUALSTACK
+        }
+      });
+
+      // THEN
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+        ServiceName: {
+          'Fn::Join': [
+            '',
+            [
+              'com.amazonaws.',
+              {
+                Ref: 'AWS::Region',
+              },
+              '.ecr.dkr',
+            ],
+          ],
+        },
+        VpcId: {
+          Ref: 'VpcNetworkB258E83A',
+        },
+        PrivateDnsEnabled: true,
+        SecurityGroupIds: [
+          {
+            'Fn::GetAtt': [
+              'VpcNetworkEcrDockerSecurityGroup7C91D347',
+              'GroupId',
+            ],
+          },
+        ],
+        SubnetIds: [
+          {
+            Ref: 'VpcNetworkPrivateSubnet1Subnet07BA143B',
+          },
+          {
+            Ref: 'VpcNetworkPrivateSubnet2Subnet5E4189D6',
+          },
+        ],
+        VpcEndpointType: 'Interface',
+        IpAddressType: 'dualstack',
+        DnsOptions: { DnsRecordIpType: 'dualstack' }
+      });
+
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::SecurityGroup', {
+        GroupDescription: 'Default/VpcNetwork/EcrDocker/SecurityGroup',
+        VpcId: {
+          Ref: 'VpcNetworkB258E83A',
+        },
+      });
+    });
+
+    test('add an endpoint to a vpc with mismatched ipAddressType and dnsRecordIpType, which throws error', () => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // Invalid Combinations of ipAddressType and dnsRecordIpType
+      const combinations = [
+        {
+          ipAddressType: InterfaceVpcEndpointIpAddressType.IPv4,
+          dnsRecordIpType: InterfaceVpcEndpointIpAddressType.IPv6
+        },
+        {
+          ipAddressType: InterfaceVpcEndpointIpAddressType.DUALSTACK,
+          dnsRecordIpType: InterfaceVpcEndpointIpAddressType.IPv4
+        },
+        {
+          ipAddressType: InterfaceVpcEndpointIpAddressType.DUALSTACK,
+          dnsRecordIpType: InterfaceVpcEndpointIpAddressType.IPv6
+        }
+      ];
+      // WHEN
+      combinations.forEach((combination, increment) => {
+        expect(() => {
+          vpc.addInterfaceEndpoint(`EcrDocker${increment}`, {
+            service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+            ipAddressType: combination.ipAddressType,
+            dnsOptions: {
+              dnsRecordIpType: combination.dnsRecordIpType
+            }
+          });
+          // THEN
+        }).toThrow()
       });
     });
 
