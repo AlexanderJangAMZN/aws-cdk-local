@@ -1,9 +1,20 @@
-import { Match, Template } from '../../assertions';
-import { AnyPrincipal, PolicyStatement } from '../../aws-iam';
+import {Match, Template} from '../../assertions';
+import {AnyPrincipal, PolicyStatement} from '../../aws-iam';
 import * as cxschema from '../../cloud-assembly-schema';
-import { ContextProvider, Fn, Stack } from '../../core';
+import {ContextProvider, Fn, Stack} from '../../core';
 // eslint-disable-next-line max-len
-import { GatewayVpcEndpoint, GatewayVpcEndpointAwsService, InterfaceVpcEndpoint, InterfaceVpcEndpointAwsService, InterfaceVpcEndpointService, SecurityGroup, SubnetFilter, SubnetType, Vpc } from '../lib';
+import {
+  GatewayVpcEndpoint,
+  GatewayVpcEndpointAwsService,
+  InterfaceVpcEndpoint,
+  InterfaceVpcEndpointAwsService,
+  InterfaceVpcEndpointIpAddressType,
+  InterfaceVpcEndpointService,
+  SecurityGroup,
+  SubnetFilter,
+  SubnetType,
+  Vpc
+} from '../lib';
 
 describe('vpc endpoint', () => {
   describe('gateway endpoint', () => {
@@ -276,6 +287,132 @@ describe('vpc endpoint', () => {
           },
         });
       });
+    });
+
+    test('add an endpoint to a vpc and check that it defaults to IPv4', () => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // WHEN
+      vpc.addInterfaceEndpoint('EcrDocker', {
+        service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+      });
+
+      // THEN
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+        IpAddressType: InterfaceVpcEndpointIpAddressType.IPv4,
+        DnsOptions: { DnsRecordIpType: InterfaceVpcEndpointIpAddressType.IPv4}
+      });
+    });
+
+    test.each([
+        [InterfaceVpcEndpointIpAddressType.IPv4, InterfaceVpcEndpointIpAddressType.IPv4],
+        [InterfaceVpcEndpointIpAddressType.IPv6, InterfaceVpcEndpointIpAddressType.IPv6],
+        [InterfaceVpcEndpointIpAddressType.DUALSTACK, InterfaceVpcEndpointIpAddressType.DUALSTACK],
+        [InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED, InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED]
+    ])('add an endpoint to a vpc with various matching IP address types', (
+        ipAddressType: InterfaceVpcEndpointIpAddressType,
+        dnsRecordIpType: InterfaceVpcEndpointIpAddressType) => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // WHEN
+      vpc.addInterfaceEndpoint('EcrDocker', {
+        service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+        ipAddressType: ipAddressType,
+        dnsOptions: {
+          dnsRecordIpType: dnsRecordIpType
+        }
+      });
+
+      // THEN
+      Template.fromStack(stack).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+        IpAddressType: ipAddressType,
+        DnsOptions: { DnsRecordIpType: dnsRecordIpType }
+      });
+    });
+
+    test.each([
+      [InterfaceVpcEndpointIpAddressType.IPv6],
+      [InterfaceVpcEndpointIpAddressType.DUALSTACK],
+      [InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED]
+    ])('add an endpoint to a vpc with default ipAddressType and incorrect dnsRecordIpType, throws error', (
+        dnsRecordIpType: InterfaceVpcEndpointIpAddressType
+    ) => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // Invalid Combinations of ipAddressType and dnsRecordIpType
+      // WHEN
+      expect(() => {
+        vpc.addInterfaceEndpoint(`EcrDocker`, {
+          service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+          dnsOptions: {
+            dnsRecordIpType: dnsRecordIpType
+          }
+        });
+        // THEN
+      }).toThrow()
+    });
+
+    test.each([
+      [InterfaceVpcEndpointIpAddressType.IPv6],
+      [InterfaceVpcEndpointIpAddressType.DUALSTACK],
+      [InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED]
+    ])('add an endpoint to a vpc with default dnsRecordIpType and incorrect ipAddressType, throws error', (
+        ipAddressType: InterfaceVpcEndpointIpAddressType
+    ) => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // Invalid Combinations of ipAddressType and dnsRecordIpType
+      // WHEN
+      expect(() => {
+        vpc.addInterfaceEndpoint(`EcrDocker`, {
+          service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+          ipAddressType: ipAddressType,
+        });
+        // THEN
+      }).toThrow()
+    });
+
+    test.each([
+        [InterfaceVpcEndpointIpAddressType.IPv4, InterfaceVpcEndpointIpAddressType.IPv6],
+        [InterfaceVpcEndpointIpAddressType.IPv4, InterfaceVpcEndpointIpAddressType.DUALSTACK],
+        [InterfaceVpcEndpointIpAddressType.IPv4, InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED],
+        [InterfaceVpcEndpointIpAddressType.IPv6, InterfaceVpcEndpointIpAddressType.IPv4],
+        [InterfaceVpcEndpointIpAddressType.IPv6, InterfaceVpcEndpointIpAddressType.DUALSTACK],
+        [InterfaceVpcEndpointIpAddressType.IPv6, InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED],
+        [InterfaceVpcEndpointIpAddressType.DUALSTACK, InterfaceVpcEndpointIpAddressType.IPv4],
+        [InterfaceVpcEndpointIpAddressType.DUALSTACK, InterfaceVpcEndpointIpAddressType.IPv6],
+        [InterfaceVpcEndpointIpAddressType.DUALSTACK, InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED],
+        [InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED, InterfaceVpcEndpointIpAddressType.IPv4],
+        [InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED, InterfaceVpcEndpointIpAddressType.IPv6],
+        [InterfaceVpcEndpointIpAddressType.SERVICE_DEFINED, InterfaceVpcEndpointIpAddressType.DUALSTACK]
+    ])('add an endpoint to a vpc with mismatched ipAddressType and dnsRecordIpType, which throws error', (
+        ipAddressType: InterfaceVpcEndpointIpAddressType,
+        dnsRecordIpType: InterfaceVpcEndpointIpAddressType
+    ) => {
+      // GIVEN
+      const stack = new Stack();
+      const vpc = new Vpc(stack, 'VpcNetwork');
+
+      // Invalid Combinations of ipAddressType and dnsRecordIpType
+      // WHEN
+      expect(() => {
+        vpc.addInterfaceEndpoint(`EcrDocker`, {
+          service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
+          ipAddressType: ipAddressType,
+          dnsOptions: {
+            dnsRecordIpType: dnsRecordIpType
+          }
+        });
+        // THEN
+      }).toThrow()
     });
 
     test('import/export', () => {
